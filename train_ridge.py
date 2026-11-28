@@ -45,6 +45,17 @@ def rmse(sq_err):
     return np.sqrt(sq_err.mean())
 
 
+def error_breakdown(df, pred):
+    """Print RMSE by control strategy and for declining vs other batches."""
+    err = pd.DataFrame({"group": df["group"], "Batch_ID": df["Batch_ID"], "sq": (pred - df[TARGET]) ** 2})
+    g = df.groupby("Batch_ID")[TARGET]
+    declines = g.max() - g.last() > DECLINE_G_L
+    err["batch_type"] = err["Batch_ID"].map(declines).map({True: "declining", False: "not declining"})
+    by_group = err.groupby("group")["sq"].agg(rmse)
+    print(by_group.reindex([name for name in GROUPS if name in by_group.index]).round(3).to_string())
+    print(err.groupby("batch_type")["sq"].agg(rmse).round(3).to_string())
+
+
 def tune(train, name, features):
     X, y = train[features], train[TARGET]
     folds = PredefinedSplit(train["main_cv_fold"])
@@ -65,13 +76,8 @@ def tune(train, name, features):
 
     # Out-of-fold predictions at the best alpha: where does the error come from?
     oof = cross_val_predict(search.best_estimator_, X, y, cv=folds)
-    err = pd.DataFrame({"group": train["group"], "Batch_ID": train["Batch_ID"], "sq": (oof - y) ** 2})
-    g = train.groupby("Batch_ID")[TARGET]
-    declines = (g.max() - g.last() > DECLINE_G_L)
-    err["batch_type"] = err["Batch_ID"].map(declines).map({True: "declining", False: "not declining"})
-    print(f"\nOut-of-fold RMSE at the best alpha: {rmse(err['sq']):.3f} g/L")
-    print(err.groupby("group")["sq"].agg(rmse).loc[list(GROUPS)].round(3).to_string())
-    print(err.groupby("batch_type")["sq"].agg(rmse).round(3).to_string())
+    print(f"\nOut-of-fold RMSE at the best alpha: {rmse((oof - y) ** 2):.3f} g/L")
+    error_breakdown(train, oof)
 
     coefs = pd.Series(search.best_estimator_[-1].coef_, index=features, name=name)
     print("\nCoefficients (g/L per 1 SD of input), refit on all 72 training batches:")
