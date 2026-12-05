@@ -115,8 +115,6 @@ LightGBM runs in deterministic mode.
   sparse 12-hourly assays; using the dense value isolates the model comparison and is a
   stated limitation.
 
-`CLAUDE.md` is the project log: every design decision, with the date and the reason.
-
 ## References
 
 Goldrick, S., Ştefan, A., Lovett, D., Montague, G., Lennox, B. (2015). The development of an

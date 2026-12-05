@@ -1,6 +1,6 @@
 """LightGBM: choose settings by stratified grouped CV on the training batches of a split.
 
-Same inputs, target and folds as train_ridge.py (rules 1-2), without and with Fpaa (rule 6).
+Same inputs, target and folds as train_ridge.py, without and with Fpaa.
 The grid covers what the proposal names: learning rate, leaves, minimum rows per leaf, L2
 penalty and number of trees. Tree counts are scored from one fit: each model is grown to the
 largest count and validated after its first k trees, which is exactly a k-tree model.

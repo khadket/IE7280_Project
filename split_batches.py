@@ -1,4 +1,4 @@
-"""Fix the batch-level train/test splits and CV folds used by every model (rules 1-2 in CLAUDE.md).
+"""Fix the batch-level train/test splits and CV folds used by every model.
 
 Main split: 18 test batches, 6 drawn at random from each control strategy with a fixed
 seed; the other 72 batches are for training and tuning. Secondary split: train on

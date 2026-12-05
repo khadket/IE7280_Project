@@ -1,8 +1,8 @@
 """Ridge baseline: choose alpha by stratified grouped CV on the training batches of a split.
 
 Uses the folds saved in batch_split.csv, so LightGBM is tuned on exactly the same folds.
-Runs twice, without and with Fpaa (rule 6). The scaler sits inside the pipeline, so in every
-fold it is fit on that fold's training batches only (rule 7).
+Runs twice, without and with Fpaa. The scaler sits inside the pipeline, so in every fold it
+is fit on that fold's training batches only.
 Test batches are not used here; they are scored once, in the final evaluation.
 Run split_batches.py first.
 

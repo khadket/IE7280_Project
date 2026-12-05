@@ -1,4 +1,4 @@
-"""Data checks for the "First task, before any modeling" list in CLAUDE.md.
+"""Data checks done before any modeling.
 
 Reads the tables explore_data.py saves (run that first) and prints the numbers needed
 to choose the target and feature set, plus checks of the stated assumptions.
@@ -23,17 +23,17 @@ METADATA = ["Batch_ID", "Batch_ref", "Control_ref", "PAT_ref", "Fault_ref", "Fau
 TARGETS = ["P", "P_offline"]
 OFFLINE = ["PAA_offline", "NH3_offline", "X_offline", "Viscosity_offline"]
 COLLINEAR = ["Time", "V", "CER", "CO2outgas", "Fg"]
-SCHEDULE_NOTE = "excluded: same schedule in every batch (rule 5)"
+SCHEDULE_NOTE = "excluded: same schedule in every batch, so it only encodes time"
 RULE_NOTES = {
-    "S": "excluded: not measured in the plant (rule 4)",
-    "V": "excluded: not a plant measurement, Wt is (rule 5)",
+    "S": "excluded: not measured in the plant",
+    "V": "excluded: not a plant measurement (Wt is used instead)",
     "Q": "excluded: not a plant measurement",
     "Fg": SCHEDULE_NOTE,
     "Fw": SCHEDULE_NOTE,
     "pressure": SCHEDULE_NOTE,
     "Foil": SCHEDULE_NOTE,
     "Fremoved": SCHEDULE_NOTE,
-    "Fpaa": "rule 6: run the comparison with and without it",
+    "Fpaa": "set by the Raman controller in APC batches: run the comparison with and without it",
 }
 
 DECLINE_G_L = 2.0  # peak minus final titer above this counts as a late-batch decline (as in the proposal)
@@ -112,7 +112,7 @@ def column_categories(df, names):
     notes.update({c: "constant in batches 1-90, no information" for c in constant if c in online})
     show("Online process variables (input candidates)", online, notes)
     show("Target candidates", TARGETS)
-    show("Offline lab measurements (never inputs, rule 3)", OFFLINE)
+    show("Offline lab measurements (never inputs: a soft sensor does not have them)", OFFLINE)
     show("Metadata / labels (never inputs)", METADATA)
     print(f"\nRaman spectra (out of scope): {len(raman)} columns named {raman[0]} ... {raman[-1]}")
     return online, constant
@@ -128,7 +128,7 @@ def schedule_share(sub, col):
 
 
 def assumption_checks(df, online, constant):
-    section("4. CHECKS OF THE CLAUDE.md ASSUMPTIONS")
+    section("4. CHECKS OF THE FEATURE-SET ASSUMPTIONS")
 
     print("Labels:")
     labels = df.groupby("group")[["Control_ref", "PAT_ref", "Fault_ref", "Fault_flag"]].agg(lambda s: sorted(s.unique()))
@@ -147,7 +147,7 @@ def assumption_checks(df, online, constant):
     print(f"\nWt vs V: correlation {df['V'].corr(df['Wt']):.4f}; Wt = {slope:.4f} * V + {intercept:,.0f}, "
           f"residual SD {resid.std():,.0f} kg (Wt SD {df['Wt'].std():,.0f} kg)")
 
-    print("\nCorrelation among the variables CLAUDE.md calls collinear:")
+    print("\nCorrelation among variables expected to be collinear:")
     print(df[COLLINEAR].corr().round(2).to_string())
 
 

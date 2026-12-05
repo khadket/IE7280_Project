@@ -1,7 +1,7 @@
 """Final evaluation: fit both models on a split's training batches and score its test batches once.
 
 Settings are the lowest-CV-RMSE rows saved by train_ridge.py and train_lgbm.py for the same
-split; nothing here is tuned on the test batches. Runs without and with Fpaa (rule 6). Reports
+split; nothing here is tuned on the test batches. Runs without and with Fpaa. Reports
 test RMSE, MAE and R2, per-batch RMSE compared by a paired Wilcoxon signed-rank test, and error
 up to vs after the titer peak in declining batches. Saves the predictions for the figures.
 Run train_ridge.py and train_lgbm.py first, with the same --split.
