@@ -58,9 +58,20 @@ Python 3.14 with the package versions in `requirements.txt`:
 pip install -r requirements.txt
 ```
 
-### 3. Run the scripts in this order
+### 3. Run everything
 
-From this folder. Times are for a 12-core Windows PC.
+One command runs every step below in order and stops at the first error:
+
+```
+python run_all.py                 # everything, about 45 minutes
+python run_all.py --skip-tuning   # about 2 minutes
+```
+
+`--skip-tuning` skips the four grid searches (steps 5, 6, 9 and 10) and evaluates with the
+tuned settings already saved in `results/*_cv.csv`; the test numbers and figures come out the
+same. If `data.csv` is elsewhere, add `--data path/to/data.csv`.
+
+To run the steps one at a time instead, from this folder (times are for a 12-core Windows PC):
 
 | Step | Command | Time | Writes |
 |---|---|---|---|
