@@ -31,6 +31,7 @@ FEATURE_SET = "without Fpaa"
 # Violet and red are not used for the batch groups in make_plots.py, so a model never looks like
 # a strategy. The pair passes the dataviz palette checks (colorblind dE 26, normal-vision dE 33).
 MODELS = {"ridge": ("Ridge", "#6a4ce2"), "lgbm": ("LightGBM", "#ec4647")}
+TIE_G_L = 0.05  # per-batch RMSEs closer than this count as a tie in the per-batch chart
 
 
 def load():
@@ -98,7 +99,8 @@ def per_batch(t):
     t = t.sort_values(["group", "ridge"])
     y = np.arange(len(t)) + 0.8 * t["group"].cat.codes.to_numpy()  # a gap between strategies
     w = stats.wilcoxon(t["ridge"], t["lgbm"])
-    wins = (t["lgbm"] < t["ridge"]).sum()
+    tie = (t["ridge"] - t["lgbm"]).abs() < TIE_G_L
+    wins, ties = ((t["lgbm"] < t["ridge"]) & ~tie).sum(), tie.sum()
 
     fig, ax = plt.subplots(figsize=(7.5, 5.6), layout="constrained")
     ax.hlines(y, t[list(MODELS)].min(axis=1), t[list(MODELS)].max(axis=1), color=AXIS, lw=1.2, zorder=2)
@@ -113,7 +115,7 @@ def per_batch(t):
                 fontweight="semibold")
     # Where the two dots coincide, say so: otherwise the dot drawn on top hides the other
     for yi, (_, row) in zip(y, t.iterrows()):
-        if abs(row["ridge"] - row["lgbm"]) < 0.05:
+        if abs(row["ridge"] - row["lgbm"]) < TIE_G_L:
             ax.annotate(f"tie: ridge {row['ridge']:.3f}, LightGBM {row['lgbm']:.3f}",
                         (row[list(MODELS)].max(), yi), xytext=(9, 0), textcoords="offset points",
                         va="center", color=INK_2, fontsize=8)
@@ -124,8 +126,9 @@ def per_batch(t):
     ax.set_xlabel("RMSE on the batch (g/L)")
     ax.set_ylabel("Test batch")
     ax.legend(loc="lower right")
-    ax.set_title(f"Per-batch test RMSE: LightGBM is lower in {wins} of {len(t)} batches "
-                 f"(paired Wilcoxon signed-rank p = {sci(w.pvalue)})")
+    tied = f", {ties} tie" if ties else ""
+    ax.set_title(f"Per-batch test RMSE: LightGBM clearly lower in {wins} of {len(t)} batches{tied} "
+                 f"(paired Wilcoxon p = {sci(w.pvalue)})")
     save(fig, "per_batch_rmse.png")
 
 
