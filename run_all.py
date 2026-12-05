@@ -1,7 +1,7 @@
 """Run every step of the analysis in order, stopping at the first failure.
 
 Usage:
-    python run_all.py                           (everything: about 45 minutes on 12 cores)
+    python run_all.py                           (everything: about 35 minutes on 12 cores)
     python run_all.py --skip-tuning             (about 2 minutes; see below)
     python run_all.py --data path/to/data.csv   (data.csv somewhere other than this folder)
 
@@ -30,7 +30,7 @@ def steps(data, skip_tuning):
         ("evaluate.py", [], "score the 18 test batches", False),
         ("plot_results.py", [], "result figures", False),
         ("train_ridge.py", ["--split", "secondary"], "tune ridge (secondary split)", True),
-        ("train_lgbm.py", ["--split", "secondary"], "tune LightGBM (secondary split, ~25 min)", True),
+        ("train_lgbm.py", ["--split", "secondary"], "tune LightGBM (secondary split, ~16 min)", True),
         ("evaluate.py", ["--split", "secondary"], "score the 30 APC batches", False),
     ]
     return [(script, args, what) for script, args, what, tuning in plan if not (skip_tuning and tuning)]

@@ -63,7 +63,7 @@ pip install -r requirements.txt
 One command runs every step below in order and stops at the first error:
 
 ```
-python run_all.py                 # everything, about 45 minutes
+python run_all.py                 # everything, about 35 minutes
 python run_all.py --skip-tuning   # about 2 minutes
 ```
 
@@ -84,7 +84,7 @@ To run the steps one at a time instead, from this folder (times are for a 12-cor
 | 7 | `python evaluate.py` | ~30 s | `results/test_metrics.csv`, `test_per_batch.csv`, `test_predictions.csv` |
 | 8 | `python plot_results.py` | seconds | `results/figures/` |
 | 9 | `python train_ridge.py --split secondary` | seconds | `results/secondary/` |
-| 10 | `python train_lgbm.py --split secondary` | ~25 min | `results/secondary/` |
+| 10 | `python train_lgbm.py --split secondary` | ~16 min | `results/secondary/` |
 | 11 | `python evaluate.py --split secondary` | ~30 s | `results/secondary/` (needs step 7 first) |
 
 `batch_split.csv` and everything in `results/` are committed, so the outputs can be checked
