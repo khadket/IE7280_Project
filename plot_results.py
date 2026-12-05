@@ -85,7 +85,7 @@ def parity(pred, metrics):
         ax.scatter(pred["P"], pred[m], s=1.5, color=color, alpha=0.25, linewidth=0, rasterized=True)
         ax.plot([lo, hi], [lo, hi], color=INK, lw=0.8)
         r = metrics.loc[label]
-        ax.set_title(f"{label}  ·  RMSE {r['RMSE']:.2f} g/L  ·  R² {r['R2']:.3f}")
+        ax.set_title(f"{label}  ·  RMSE {r['RMSE']:.3f} g/L  ·  R² {r['R2']:.3f}")  # 3 decimals, as in the report's table
         ax.set(xlim=(lo, hi), ylim=(lo, hi), aspect="equal", xlabel="Actual titer (g/L)")
     axes[0].set_ylabel("Predicted titer (g/L)")
     fig.suptitle(f"Predicted vs actual titer, 18 test batches ({len(pred):,} samples)", x=0, ha="left")
@@ -126,9 +126,10 @@ def per_batch(t):
     ax.set_xlabel("RMSE on the batch (g/L)")
     ax.set_ylabel("Test batch")
     ax.legend(loc="lower right")
-    tied = f", {ties} tie" if ties else ""
-    ax.set_title(f"Per-batch test RMSE: LightGBM clearly lower in {wins} of {len(t)} batches{tied} "
-                 f"(paired Wilcoxon p = {sci(w.pvalue)})")
+    tie_ids = ", ".join(str(b) for b in t.index[tie])
+    tied = f", {ties} practical tie{'s' if ties > 1 else ''} (batch {tie_ids})" if ties else ""
+    ax.set_title(f"Per-batch test RMSE: {wins} clear LightGBM wins{tied}\n"
+                 f"Paired Wilcoxon signed-rank test over {len(t)} batches: p = {sci(w.pvalue)}")
     save(fig, "per_batch_rmse.png")
 
 
