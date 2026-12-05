@@ -20,14 +20,13 @@ from sklearn.model_selection import GridSearchCV, PredefinedSplit, cross_val_pre
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from check_data import GROUPS, load
+from check_data import FEATURES, GROUPS, load
 from explore_data import section
 from split_batches import DECLINE_G_L
 
 HERE = Path(__file__).resolve().parent
 OUT_DIR = HERE / "results"
 
-FEATURES = ["Time", "Fs", "Fa", "Fb", "Fc", "Fh", "DO2", "Wt", "pH", "T", "CO2outgas", "O2", "OUR", "CER"]
 FEATURE_SETS = {"without Fpaa": FEATURES, "with Fpaa": FEATURES + ["Fpaa"]}
 TARGET = "P"
 # Ridge's penalty alpha * sum(w^2) is not scaled by the number of rows. With standardized inputs it

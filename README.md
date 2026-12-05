@@ -98,6 +98,7 @@ LightGBM runs in deterministic mode.
 | Test RMSE, MAE, R², per-batch RMSE, Wilcoxon test, error before and after the titer peak | `evaluate.py` output; `results/test_*.csv` |
 | Tuned settings and CV RMSE | `train_ridge.py`, `train_lgbm.py` output; `results/*_cv.csv` |
 | Test batches and fold composition | `split_batches.py` output; `batch_split.csv` |
+| Collinearity of the inputs (VIF, correlations) | `check_data.py` output, section 4 |
 | Titer decline vs substrate accumulation, final-titer variance (Brown–Forsythe) | `check_data.py` output, section 5 |
 | Parity plot, per-batch RMSE chart, titer trajectories | `plot_results.py`; `results/figures/` |
 | Secondary experiment, including the comparison on the 6 shared APC batches | `evaluate.py --split secondary` output; `results/secondary/` |

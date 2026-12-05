@@ -19,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 DATA_DIR = HERE / "eda_output"
 
 GROUPS = {"Recipe (1-30)": range(1, 31), "Operator (31-60)": range(31, 61), "APC (61-90)": range(61, 91)}
+# The 14 on-line model inputs; Fpaa is added separately, with and without
+FEATURES = ["Time", "Fs", "Fa", "Fb", "Fc", "Fh", "DO2", "Wt", "pH", "T", "CO2outgas", "O2", "OUR", "CER"]
 METADATA = ["Batch_ID", "Batch_ref", "Control_ref", "PAT_ref", "Fault_ref", "Fault_flag"]
 TARGETS = ["P", "P_offline"]
 OFFLINE = ["PAA_offline", "NH3_offline", "X_offline", "Viscosity_offline"]
@@ -149,6 +151,14 @@ def assumption_checks(df, online, constant):
 
     print("\nCorrelation among variables expected to be collinear:")
     print(df[COLLINEAR].corr().round(2).to_string())
+
+    # VIF of input j = j-th diagonal element of the inverse of the inputs' correlation matrix
+    sets = {"14 inputs": FEATURES, "15 inputs (with Fpaa)": FEATURES + ["Fpaa"]}
+    vif = pd.DataFrame({name: pd.Series(np.diag(np.linalg.inv(df[cols].corr().to_numpy())), index=cols)
+                        for name, cols in sets.items()})
+    print("\nVariance inflation factors of the model inputs:")
+    print(vif.sort_values("15 inputs (with Fpaa)", ascending=False).round(1).to_string())
+    print(f"r(CER, CO2outgas) = {df['CER'].corr(df['CO2outgas']):.2f}, r(O2, OUR) = {df['O2'].corr(df['OUR']):.2f}")
 
 
 def titer_and_substrate(df):
