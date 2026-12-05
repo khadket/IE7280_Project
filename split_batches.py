@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
-from check_data import GROUPS, load
+from check_data import DECLINE_G_L, GROUPS, load
 from explore_data import section
 
 HERE = Path(__file__).resolve().parent
@@ -26,7 +26,6 @@ OUT = HERE / "batch_split.csv"
 SEED = 42           # chosen once, before any modeling; never re-drawn to get a different test set
 TEST_PER_GROUP = 6
 N_FOLDS = 4         # 72 training batches -> validation folds of 18 batches, 6 per strategy, like the test set
-DECLINE_G_L = 2.0   # peak minus final titer above this counts as a decline (threshold used in the proposal)
 
 
 def draw_split():

@@ -1,13 +1,14 @@
-"""Final evaluation: fit both models on the 72 training batches and score the 18 test batches once.
+"""Final evaluation: fit both models on a split's training batches and score its test batches once.
 
-Settings are the lowest-CV-RMSE rows saved by train_ridge.py and train_lgbm.py; nothing here is
-tuned on the test batches. Runs without and with Fpaa (rule 6). Reports test RMSE, MAE and R2,
-per-batch RMSE compared by a paired Wilcoxon signed-rank test, and error up to vs after the
-titer peak in declining batches. Saves the predictions for the figures.
-Run train_ridge.py and train_lgbm.py first.
+Settings are the lowest-CV-RMSE rows saved by train_ridge.py and train_lgbm.py for the same
+split; nothing here is tuned on the test batches. Runs without and with Fpaa (rule 6). Reports
+test RMSE, MAE and R2, per-batch RMSE compared by a paired Wilcoxon signed-rank test, and error
+up to vs after the titer peak in declining batches. Saves the predictions for the figures.
+Run train_ridge.py and train_lgbm.py first, with the same --split.
 
 Usage:
-    python evaluate.py
+    python evaluate.py                     (main split: 72 train, 18 test batches)
+    python evaluate.py --split secondary   (train on batches 1-60, test on APC batches 61-90)
 """
 from pathlib import Path
 
@@ -19,20 +20,18 @@ from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from check_data import load
 from explore_data import section
 from split_batches import DECLINE_G_L
 from train_lgbm import make_model, settings
-from train_ridge import FEATURE_SETS, TARGET, error_breakdown, rmse
+from train_ridge import FEATURE_SETS, SPLITS, TARGET, error_breakdown, load_split, parse_split, results_dir, rmse
 
 HERE = Path(__file__).resolve().parent
-OUT_DIR = HERE / "results"
 MODELS = {"ridge": "Ridge", "lgbm": "LightGBM"}
 
 
-def best_settings(name):
-    """Lowest-CV-RMSE row per feature set from results/<name>_cv.csv."""
-    cv = pd.read_csv(OUT_DIR / f"{name}_cv.csv")
+def best_settings(name, out):
+    """Lowest-CV-RMSE row per feature set from <out>/<name>_cv.csv."""
+    cv = pd.read_csv(out / f"{name}_cv.csv")
     return cv.loc[cv.groupby("feature_set")["cv_rmse"].idxmin()].set_index("feature_set")
 
 
@@ -59,11 +58,30 @@ def compare_batches(test, preds):
     return per_batch
 
 
+def compare_with_main(per_batch, name):
+    """Secondary split: on the APC batches that are also in the main test set, compare with the
+    main-split models, which had APC batches in training."""
+    path = results_dir("main") / "test_per_batch.csv"
+    if not path.exists():
+        print("\nRun evaluate.py (main split) first for the comparison with APC-trained models.")
+        return
+    main = pd.read_csv(path)
+    main = main[main["feature_set"] == name].set_index("Batch_ID")
+    both = per_batch.index.intersection(main.index)
+    print(f"\nSame {len(both)} APC batches {both.tolist()}, median per-batch RMSE (g/L), "
+          f"trained with APC (main split) vs without (this split):")
+    for m, label in MODELS.items():
+        print(f"  {label:<9} {main.loc[both, f'rmse_{m}'].median():.2f} vs {per_batch.loc[both, m].median():.2f}")
+
+
 def before_after_peak(test, preds):
     """RMSE and mean error (prediction - actual) up to vs after the titer peak, declining batches."""
     g = test.groupby("Batch_ID")[TARGET]
     declining = g.max() - g.last() > DECLINE_G_L
     peak_time = test.loc[g.idxmax()].set_index("Batch_ID")["Time"]
+    if not declining.any():
+        print("\nNo declining test batches: before/after-peak check skipped.")
+        return
     d = test[test["Batch_ID"].map(declining)]
     phase = pd.Series(np.where(d["Time"] <= d["Batch_ID"].map(peak_time), "up to peak", "after peak"),
                       index=d.index, name="phase")
@@ -77,13 +95,13 @@ def before_after_peak(test, preds):
 
 
 def main():
-    df, _ = load()
-    split = pd.read_csv(HERE / "batch_split.csv")
-    df = df.merge(split[["Batch_ID", "main_split"]], on="Batch_ID")
-    train, test = df[df["main_split"] == "train"], df[df["main_split"] == "test"]
-    print(f"Train: {train['Batch_ID'].nunique()} batches, {len(train):,} rows. "
+    split = parse_split()
+    out = results_dir(split)
+    df = load_split(split)
+    train, test = df[df["role"] == "train"], df[df["role"] == "test"]
+    print(f"Split '{split}' ({SPLITS[split]}). Train: {train['Batch_ID'].nunique()} batches, {len(train):,} rows. "
           f"Test: {test['Batch_ID'].nunique()} batches, {len(test):,} rows")
-    ridge_best, lgbm_best = best_settings("ridge"), best_settings("lgbm")
+    ridge_best, lgbm_best = best_settings("ridge", out), best_settings("lgbm", out)
 
     predictions = test[["Batch_ID", "group", "Time", TARGET]].copy()
     metrics, per_batch_all = [], []
@@ -103,13 +121,14 @@ def main():
             error_breakdown(test, preds[m])
         per_batch = compare_batches(test, preds)
         per_batch_all.append(per_batch.add_prefix("rmse_").assign(feature_set=name))
+        if split == "secondary":
+            compare_with_main(per_batch, name)
         before_after_peak(test, preds)
 
-    OUT_DIR.mkdir(exist_ok=True)
-    pd.DataFrame(metrics).to_csv(OUT_DIR / "test_metrics.csv", index=False)
-    pd.concat(per_batch_all).to_csv(OUT_DIR / "test_per_batch.csv")
-    predictions.to_csv(OUT_DIR / "test_predictions.csv", index=False)
-    print(f"\nSaved test_metrics.csv, test_per_batch.csv and test_predictions.csv to {OUT_DIR.relative_to(HERE)}")
+    pd.DataFrame(metrics).to_csv(out / "test_metrics.csv", index=False)
+    pd.concat(per_batch_all).to_csv(out / "test_per_batch.csv")
+    predictions.to_csv(out / "test_predictions.csv", index=False)
+    print(f"\nSaved test_metrics.csv, test_per_batch.csv and test_predictions.csv to {out.relative_to(HERE)}")
 
 
 if __name__ == "__main__":

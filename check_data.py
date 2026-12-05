@@ -36,7 +36,7 @@ RULE_NOTES = {
     "Fpaa": "rule 6: run the comparison with and without it",
 }
 
-DECLINE_G_L = 1.0  # peak minus final titer above this counts as a late-batch decline
+DECLINE_G_L = 2.0  # peak minus final titer above this counts as a late-batch decline (as in the proposal)
 STARTUP_H = 50     # substrate is high at the start of every batch; ignore that phase
 S_ONSET_G_L = 0.1  # substrate above this after start-up counts as accumulating...
 SUSTAINED_H = 10   # ...if it stays there this long (or to the end); brief spikes near 90 h don't count

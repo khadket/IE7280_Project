@@ -1,14 +1,16 @@
-"""Ridge baseline: choose alpha by stratified grouped CV on the 72 main training batches.
+"""Ridge baseline: choose alpha by stratified grouped CV on the training batches of a split.
 
-Uses the folds saved in batch_split.csv (main_cv_fold), so LightGBM is tuned on exactly the
-same folds. Runs twice, without and with Fpaa (rule 6). The scaler sits inside the pipeline,
-so in every fold it is fit on that fold's training batches only (rule 7).
+Uses the folds saved in batch_split.csv, so LightGBM is tuned on exactly the same folds.
+Runs twice, without and with Fpaa (rule 6). The scaler sits inside the pipeline, so in every
+fold it is fit on that fold's training batches only (rule 7).
 Test batches are not used here; they are scored once, in the final evaluation.
 Run split_batches.py first.
 
 Usage:
-    python train_ridge.py
+    python train_ridge.py                     (main split: 72 training batches)
+    python train_ridge.py --split secondary   (train on batches 1-60; results in results/secondary/)
 """
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -34,11 +36,33 @@ TARGET = "P"
 ALPHAS = np.logspace(-2, 7, 19)
 
 
-def load_training():
+SPLITS = {"main": "72 training batches, 18 held-out test batches (6 per strategy)",
+          "secondary": "train on recipe and operator batches 1-60, test on APC batches 61-90"}
+
+
+def parse_split():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--split", choices=SPLITS, default="main",
+                        help="; ".join(f"{k}: {v}" for k, v in SPLITS.items()))
+    return parser.parse_args().split
+
+
+def results_dir(split):
+    """Main-split results go in results/, secondary-split results in results/secondary/."""
+    return OUT_DIR if split == "main" else OUT_DIR / split
+
+
+def load_split(split="main"):
+    """Batches 1-90 with this split's train/test label ('role') and CV fold ('cv_fold', -1 = test)."""
     df, _ = load()
-    split = pd.read_csv(HERE / "batch_split.csv")
-    df = df.merge(split[["Batch_ID", "main_split", "main_cv_fold"]], on="Batch_ID")
-    return df[df["main_split"] == "train"].reset_index(drop=True)
+    cols = {f"{split}_split": "role", f"{split}_cv_fold": "cv_fold"}
+    splits = pd.read_csv(HERE / "batch_split.csv")[["Batch_ID", *cols]].rename(columns=cols)
+    return df.merge(splits, on="Batch_ID")
+
+
+def load_training(split="main"):
+    df = load_split(split)
+    return df[df["role"] == "train"].reset_index(drop=True)
 
 
 def rmse(sq_err):
@@ -58,7 +82,7 @@ def error_breakdown(df, pred):
 
 def tune(train, name, features):
     X, y = train[features], train[TARGET]
-    folds = PredefinedSplit(train["main_cv_fold"])
+    folds = PredefinedSplit(train["cv_fold"])
     search = GridSearchCV(make_pipeline(StandardScaler(), Ridge()), {"ridge__alpha": ALPHAS},
                           scoring="neg_root_mean_squared_error", cv=folds)
     search.fit(X, y)
@@ -71,7 +95,9 @@ def tune(train, name, features):
     print("CV RMSE (g/L), mean and SD over the 4 validation folds:")
     print(cv[["alpha", "cv_rmse", "cv_rmse_sd"]].to_string(index=False, formatters={"alpha": "{:g}".format},
                                                            float_format="{:.3f}".format))
-    edge = " (at the edge of the grid: widen it)" if best in (ALPHAS[0], ALPHAS[-1]) else ""
+    edge = {ALPHAS[0]: " (smallest in the grid: shrinkage does not help; smaller alphas only approach "
+                       "plain least squares)",
+            ALPHAS[-1]: " (largest in the grid: widen it)"}.get(best, "")
     print(f"\nBest alpha: {best:g}{edge}")
 
     # Out-of-fold predictions at the best alpha: where does the error come from?
@@ -80,20 +106,21 @@ def tune(train, name, features):
     error_breakdown(train, oof)
 
     coefs = pd.Series(search.best_estimator_[-1].coef_, index=features, name=name)
-    print("\nCoefficients (g/L per 1 SD of input), refit on all 72 training batches:")
+    print(f"\nCoefficients (g/L per 1 SD of input), refit on all {train['Batch_ID'].nunique()} training batches:")
     print(coefs.reindex(coefs.abs().sort_values(ascending=False).index).round(3).to_string())
     return cv, coefs
 
 
 def main():
-    train = load_training()
-    print(f"Training: {train['Batch_ID'].nunique()} batches, {len(train):,} rows")
+    split = parse_split()
+    train = load_training(split)
+    print(f"Split '{split}' ({SPLITS[split]}). Training: {train['Batch_ID'].nunique()} batches, {len(train):,} rows")
     results = [tune(train, name, features) for name, features in FEATURE_SETS.items()]
-    OUT_DIR.mkdir(exist_ok=True)
-    pd.concat([cv for cv, _ in results]).to_csv(OUT_DIR / "ridge_cv.csv", index=False)
-    pd.concat([c for _, c in results], axis=1).to_csv(OUT_DIR / "ridge_coefficients.csv")
-    print(f"\nSaved {(OUT_DIR / 'ridge_cv.csv').relative_to(HERE)} and "
-          f"{(OUT_DIR / 'ridge_coefficients.csv').relative_to(HERE)}")
+    out = results_dir(split)
+    out.mkdir(parents=True, exist_ok=True)
+    pd.concat([cv for cv, _ in results]).to_csv(out / "ridge_cv.csv", index=False)
+    pd.concat([c for _, c in results], axis=1).to_csv(out / "ridge_coefficients.csv")
+    print(f"\nSaved {(out / 'ridge_cv.csv').relative_to(HERE)} and {(out / 'ridge_coefficients.csv').relative_to(HERE)}")
 
 
 if __name__ == "__main__":

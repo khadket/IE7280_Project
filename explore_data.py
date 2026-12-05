@@ -4,7 +4,7 @@ The file is ~2.5 GB, so it is read in chunks: the process variables are kept in
 memory, while the Raman spectrum columns are only summarised on the fly.
 
 Usage:
-    py -3.12 explore_data.py [path/to/data.csv]
+    python explore_data.py [path/to/data.csv]
 """
 import re
 import sys
